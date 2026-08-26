@@ -186,7 +186,7 @@ install_dependencies() {
             print_info "Main requirements already installed, skipping..."
         else
             print_info "Installing main requirements.txt... (this may take several minutes)"
-            pip install -r "$MAIN_REQUIREMENTS"
+            pip install -r "$MAIN_REQUIREMENTS" || return 1
         fi
     else
         print_warning "Main requirements.txt not found"
@@ -199,7 +199,7 @@ install_dependencies() {
             print_info "Agent requirements already installed, skipping..."
         else
             print_info "Installing agent requirements.txt..."
-            pip install -r "$AGENT_REQUIREMENTS"
+            pip install -r "$AGENT_REQUIREMENTS" || return 1
         fi
     else
         print_warning "Agent requirements.txt not found"
@@ -210,7 +210,16 @@ install_dependencies() {
         print_info "Repo package already installed, skipping..."
     else
         print_info "Installing package in editable mode..."
-        pip install -e "$REPO_ROOT"
+        pip install -e "$REPO_ROOT" || return 1
+    fi
+
+    # Try to load existing nvm before checking for npx
+    if ! command -v npx &> /dev/null; then
+        export NVM_DIR="$HOME/.nvm"
+        if [ -s "$NVM_DIR/nvm.sh" ]; then
+            \. "$NVM_DIR/nvm.sh"
+            [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"
+        fi
     fi
 
     # Check if npx is installed
@@ -225,10 +234,10 @@ install_dependencies() {
         # Verify npx is now available
         if command -v npx &> /dev/null; then
             print_success "nodejs, npm, and npx installed successfully"
-            return 1  # Signal that nvm was installed and restart is needed
+            print_warning "Please restart your terminal after this script completes to ensure npx is in your PATH."
         else
             print_warning "Node.js installed but npx not found in PATH."
-            return 1  # Signal that nvm was installed and restart is needed
+            return 1
         fi
     else
         print_info "npx is already installed"

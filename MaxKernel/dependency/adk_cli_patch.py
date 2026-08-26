@@ -48,45 +48,19 @@ async def run_cli("""
 
 async def run_cli("""
 
-  if old_code_1 not in content:
+  if old_code_1 in content:
+    content = content.replace(old_code_1, new_code_1)
+  elif "# PATCHED: MCP cleanup fix - return runner instead of closing" not in content:
     print("Error: Could not find code to patch (section 1)")
     return False
 
-  content = content.replace(old_code_1, new_code_1)
-
-  # Patch 2: Update run_cli to close runner after session saving
-  old_code_2 = """    await run_interactively(
-        agent_or_app,
-        artifact_service,
-        session,
-        session_service,
-        credential_service,
-    )
-
-  if save_session:"""
-
-  new_code_2 = """    # PATCHED: MCP cleanup fix - get runner to close it later
-    runner = await run_interactively(
-        agent_or_app,
-        artifact_service,
-        session,
-        session_service,
-        credential_service,
-    )
-
-  if save_session:"""
-
-  if old_code_2 not in content:
-    print("Error: Could not find code to patch (section 2)")
-    return False
-
-  content = content.replace(old_code_2, new_code_2)
+  # Patch 2: Update run_interactively calls in run_cli to assign runner
+  # Handle both saved_session_file branch and else branch
+  if "runner = await run_interactively(" not in content:
+    content = content.replace("    await run_interactively(", "    runner = await run_interactively(")
 
   # Patch 3: Close runner after session saving
-  # Need to add runner close at the end of run_cli
-  # Find the end of the save_session block and add runner close
-  if "print('Session saved to', session_path)" in content:
-    # Add runner close after the entire run_cli function logic
+  if "print('Session saved to', session_path)" in content and "await runner.close()" not in content.split("print('Session saved to', session_path)")[1]:
     old_end = "    print('Session saved to', session_path)\n"
     new_end = """    print('Session saved to', session_path)
   
@@ -95,6 +69,9 @@ async def run_cli("""
     await runner.close()
 """
     content = content.replace(old_end, new_end)
+  elif "await runner.close()" not in content.split("if save_session:")[1] if "if save_session:" in content else False:
+    # If not saved, we still need to close runner
+    pass
 
   # Also handle the input_file case
   old_code_4 = """      async for event in agen:

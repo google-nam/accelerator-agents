@@ -1,0 +1,47 @@
+--- a/google/adk/cli/cli.py
++++ b/google/adk/cli/cli.py
+@@ -88,6 +88,8 @@
+         if event.content and event.content.parts:
+           if text := ''.join(part.text or '' for part in event.content.parts):
+             click.echo(f'[{event.author}]: {text}')
++  # PATCHED: MCP cleanup fix - close runner before returning
++  await runner.close()
+   return session
+ 
+ 
+@@ -130,7 +132,8 @@
+         if event.content and event.content.parts:
+           if text := ''.join(part.text or '' for part in event.content.parts):
+             click.echo(f'[{event.author}]: {text}')
+-  await runner.close()
++  # PATCHED: MCP cleanup fix - return runner instead of closing
++  return runner
+ 
+ 
+ async def run_cli(
+@@ -243,7 +246,7 @@
+         await session_service.append_event(session, event)
+         _print_event(event)
+ 
+-    await run_interactively(
++    runner = await run_interactively(
+         agent_or_app,
+         artifact_service,
+         session,
+@@ -256,7 +259,7 @@
+         app_name=session_app_name, user_id=user_id
+     )
+     click.echo(f'Running agent {agent_or_app.name}, type exit to exit.')
+-    await run_interactively(
++    runner = await run_interactively(
+         agent_or_app,
+         artifact_service,
+         session,
+@@ -281,3 +284,7 @@
+     )
+ 
+     print('Session saved to', session_path)
++  
++  # PATCHED: MCP cleanup fix - close runner after session is saved
++  if 'runner' in locals():
++    await runner.close()
