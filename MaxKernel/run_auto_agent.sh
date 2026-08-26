@@ -10,6 +10,11 @@
 
 set -e
 
+# Auto-activate .venv if available and not already in a virtualenv
+if [ -z "$VIRTUAL_ENV" ] && [ -f "${PWD}/.venv/bin/activate" ]; then
+    source "${PWD}/.venv/bin/activate"
+fi
+
 # Default values
 COMMAND="start"
 BACKEND="local"
@@ -133,11 +138,13 @@ select_session() {
     
     # If session ID was provided via command line, validate it
     if [ -n "$SESSION_ID" ]; then
-        if [ -f "${SESSION_ID}.session.json" ]; then
+        # Strip auto_agent/ prefix if present
+        SESSION_ID="$(basename "$SESSION_ID")"
+        if [ -f "auto_agent/${SESSION_ID}.session.json" ]; then
             echo "Resuming session: $SESSION_ID"
             return 0
         else
-            echo "Warning: Session file ${SESSION_ID}.session.json not found."
+            echo "Warning: Session file auto_agent/${SESSION_ID}.session.json not found."
             echo ""
         fi
     fi
@@ -148,7 +155,8 @@ select_session() {
     local i=1
     local session_ids=()
     for file in "${session_files[@]}"; do
-        local sid="${file%.session.json}"
+        local fname="$(basename "$file")"
+        local sid="${fname%.session.json}"
         session_ids+=("$sid")
         local mod_time=$(stat -c '%y' "$file" 2>/dev/null || stat -f '%Sm' "$file" 2>/dev/null || echo "Unknown")
         echo "  $i) $sid (Last modified: ${mod_time:0:19})"
@@ -242,9 +250,8 @@ start_cli_mode() {
     echo "Session ID: $SESSION_ID"
     
     # Check if resuming an existing session
-    if [ -f "${SESSION_ID}.session.json" ]; then
+    if [ -f "auto_agent/${SESSION_ID}.session.json" ]; then
         echo "Resuming from saved session file..."
-        cd ..
         PYTHONWARNINGS="ignore" adk run auto_agent --resume "auto_agent/${SESSION_ID}.session.json" --save_session --session_id "$SESSION_ID"
     else
         echo "Starting new session..."
